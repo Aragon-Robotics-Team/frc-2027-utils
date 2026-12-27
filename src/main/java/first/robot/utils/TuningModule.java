@@ -4,101 +4,78 @@
 
 package first.robot.utils;
 
-import java.util.HashMap;
-import java.util.List;
+import java.util.ArrayList;
+import java.util.EnumSet;
 import java.util.function.Consumer;
+import java.util.function.DoubleConsumer;
+import java.util.function.DoubleSupplier;
 
-import org.wpilib.command2.SubsystemBase;
+import org.wpilib.driverstation.RobotState;
 import org.wpilib.math.controller.ArmFeedforward;
 import org.wpilib.math.controller.ElevatorFeedforward;
 import org.wpilib.math.controller.PIDController;
 import org.wpilib.math.controller.SimpleMotorFeedforward;
-import org.wpilib.networktables.DoubleEntry;
 import org.wpilib.networktables.NetworkTable;
+import org.wpilib.networktables.NetworkTableEntry;
+import org.wpilib.networktables.NetworkTableEvent;
 import org.wpilib.networktables.NetworkTableInstance;
+import org.wpilib.networktables.NetworkTableListener;
 
 
-public class TuningModule extends SubsystemBase {
-  private NetworkTableInstance m_tableInstance = NetworkTableInstance.getDefault();
-  private NetworkTable m_table = m_tableInstance.getTable("Tuning");
-  private HashMap<DoubleEntry, List<Consumer<DoubleEntry>>> m_constants = new HashMap<DoubleEntry, List<Consumer<DoubleEntry>>>();
-
-
-  public TuningModule(String name, PIDController pidController) {
-    instantiatePID(name, pidController);
+public class TuningModule {
+  private static NetworkTableInstance m_tableInstance = NetworkTableInstance.getDefault();
+  private static NetworkTable m_table = m_tableInstance.getTable("Tuning");
+  private static ArrayList<NetworkTableListener> m_listeners = new ArrayList<NetworkTableListener>();
+  
+  private static void addListener(NetworkTableEntry entry, DoubleConsumer setter, DoubleSupplier getter) {
+    entry.setDefaultDouble(getter.getAsDouble());
+    Consumer<NetworkTableEvent> callback = (NetworkTableEvent event) -> { 
+      setter.accept(entry.getDouble(getter.getAsDouble()));
+      System.out.println("Callback executed");
+    };
+    m_listeners.add(NetworkTableListener.createListener(entry, EnumSet.of(NetworkTableEvent.Kind.VALUE_ALL), callback));
   }
 
-
-  public TuningModule(String name, SimpleMotorFeedforward motorFeedforward) {
-    instantiateSimpleMotorFeedforward(name, motorFeedforward);
-  }
-
-
-  public TuningModule(String name, ArmFeedforward armFeedforward) {
-    instantiateArmFeedforward(name, armFeedforward);
-  }
-
-
-  public TuningModule(String name, ElevatorFeedforward elevatorFeedforward) {
-    instantiateElevatorFeedforward(name, elevatorFeedforward);
-  }
-
-
-  public TuningModule(String name, PIDController pidController, SimpleMotorFeedforward motorFeedforward) {
-    instantiatePID(name, pidController);
-    instantiateSimpleMotorFeedforward(name, motorFeedforward);
-  }
-
-
-  public TuningModule(String name, PIDController pidController, ArmFeedforward armFeedforward) {
-    instantiatePID(name, pidController);
-    instantiateArmFeedforward(name, armFeedforward);
-  }
-
-
-  public TuningModule(String name, PIDController pidController, ElevatorFeedforward elevatorFeedforward) {
-    instantiatePID(name, pidController);
-    instantiateElevatorFeedforward(name, elevatorFeedforward);
-  }
-
-
-  private void instantiatePID(String name, PIDController pidController) {
-    m_constants.put(m_table.getDoubleTopic(name + "/pid/kP").getEntry(pidController.getP()), List.of((DoubleEntry entry) -> entry.set(entry.get()), (DoubleEntry entry) -> pidController.setP(entry.get())));
-    m_constants.put(m_table.getDoubleTopic(name + "/pid/kI").getEntry(pidController.getI()), List.of((DoubleEntry entry) -> entry.set(entry.get()), (DoubleEntry entry) -> pidController.setI(entry.get())));
-    m_constants.put(m_table.getDoubleTopic(name + "/pid/kD").getEntry(pidController.getD()), List.of((DoubleEntry entry) -> entry.set(entry.get()), (DoubleEntry entry) -> pidController.setD(entry.get())));
-  }
-
-
-  private void instantiateSimpleMotorFeedforward(String name, SimpleMotorFeedforward feedforward) {
-    m_constants.put(m_table.getDoubleTopic(name + "/ff/kS").getEntry(feedforward.getKs()), List.of((DoubleEntry entry) -> entry.set(entry.get()), (DoubleEntry entry) -> feedforward.setKs(entry.get())));
-    m_constants.put(m_table.getDoubleTopic(name + "/ff/kV").getEntry(feedforward.getKv()), List.of((DoubleEntry entry) -> entry.set(entry.get()), (DoubleEntry entry) -> feedforward.setKv(entry.get())));
-    m_constants.put(m_table.getDoubleTopic(name + "/ff/kA").getEntry(feedforward.getKa()), List.of((DoubleEntry entry) -> entry.set(entry.get()), (DoubleEntry entry) -> feedforward.setKa(entry.get())));
-  }
-
-
-  private void instantiateArmFeedforward(String name, ArmFeedforward feedforward) {
-    m_constants.put(m_table.getDoubleTopic(name + "/ff/kS").getEntry(feedforward.getKs()), List.of((DoubleEntry entry) -> entry.set(entry.get()), (DoubleEntry entry) -> feedforward.setKs(entry.get())));
-    m_constants.put(m_table.getDoubleTopic(name + "/ff/kG").getEntry(feedforward.getKg()), List.of((DoubleEntry entry) -> entry.set(entry.get()), (DoubleEntry entry) -> feedforward.setKg(entry.get())));
-    m_constants.put(m_table.getDoubleTopic(name + "/ff/kV").getEntry(feedforward.getKv()), List.of((DoubleEntry entry) -> entry.set(entry.get()), (DoubleEntry entry) -> feedforward.setKv(entry.get())));
-    m_constants.put(m_table.getDoubleTopic(name + "/ff/kA").getEntry(feedforward.getKa()), List.of((DoubleEntry entry) -> entry.set(entry.get()), (DoubleEntry entry) -> feedforward.setKa(entry.get())));
-  }
-
-
-  private void instantiateElevatorFeedforward(String name, ElevatorFeedforward feedforward) {
-    m_constants.put(m_table.getDoubleTopic(name + "/ff/kS").getEntry(feedforward.getKs()), List.of((DoubleEntry entry) -> entry.set(entry.get()), (DoubleEntry entry) -> feedforward.setKs(entry.get())));
-    m_constants.put(m_table.getDoubleTopic(name + "/ff/kG").getEntry(feedforward.getKg()), List.of((DoubleEntry entry) -> entry.set(entry.get()), (DoubleEntry entry) -> feedforward.setKg(entry.get())));
-    m_constants.put(m_table.getDoubleTopic(name + "/ff/kV").getEntry(feedforward.getKv()), List.of((DoubleEntry entry) -> entry.set(entry.get()), (DoubleEntry entry) -> feedforward.setKv(entry.get())));
-    m_constants.put(m_table.getDoubleTopic(name + "/ff/kA").getEntry(feedforward.getKa()), List.of((DoubleEntry entry) -> entry.set(entry.get()), (DoubleEntry entry) -> feedforward.setKa(entry.get())));
-  }
-
-
-  @Override
-  public void periodic() {
-    for (DoubleEntry entry : m_constants.keySet()) {
-      for (Consumer<DoubleEntry> c : m_constants.get(entry)) {
-        c.accept(entry);
-      }
+  private static void checkForFMS() {
+    if (RobotState.isFMSAttached()) {
+      System.out.println("Tuning module used with FMS attached, you may have forgotten to remove testing code.");
     }
-    // This method will be called once per scheduler run
   }
+
+  public static void addPID(String name, PIDController pidController) {
+    checkForFMS();
+
+    addListener(m_table.getEntry("pid/" + name + "/kP"), pidController::setP, pidController::getP);
+    addListener(m_table.getEntry("pid/" + name + "/kI"), pidController::setI, pidController::getI);
+    addListener(m_table.getEntry("pid/" + name + "/kD"), pidController::setD, pidController::getD);
+  }
+
+
+  public static void addFeedforward(String name, SimpleMotorFeedforward feedforward) {
+    checkForFMS();
+
+    addListener(m_table.getEntry("feedforward/" + name + "/kS"), feedforward::setKs, feedforward::getKs);
+    addListener(m_table.getEntry("feedforward/" + name + "/kV"), feedforward::setKv, feedforward::getKv);
+    addListener(m_table.getEntry("feedforward/" + name + "/kA"), feedforward::setKa, feedforward::getKa);
+  }
+
+
+  public static void addFeedforward(String name, ArmFeedforward feedforward) {
+    checkForFMS();
+    
+    addListener(m_table.getEntry("feedforward/" + name + "/kS"), feedforward::setKs, feedforward::getKs);
+    addListener(m_table.getEntry("feedforward/" + name + "/kG"), feedforward::setKg, feedforward::getKg);
+    addListener(m_table.getEntry("feedforward/" + name + "/kV"), feedforward::setKv, feedforward::getKv);
+    addListener(m_table.getEntry("feedforward/" + name + "/kA"), feedforward::setKa, feedforward::getKa);
+  }
+
+
+  public static void addFeedforward(String name, ElevatorFeedforward feedforward) {
+    checkForFMS();
+
+    addListener(m_table.getEntry("feedforward/" + name + "/kS"), feedforward::setKs, feedforward::getKs);
+    addListener(m_table.getEntry("feedforward/" + name + "/kG"), feedforward::setKg, feedforward::getKg);
+    addListener(m_table.getEntry("feedforward/" + name + "/kV"), feedforward::setKv, feedforward::getKv);
+    addListener(m_table.getEntry("feedforward/" + name + "/kA"), feedforward::setKa, feedforward::getKa);
+  } 
 }
